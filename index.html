@@ -14,11 +14,13 @@
     body {
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       padding: 20px;
+      gap: 24px;
     }
 
     .quote-card {
@@ -82,6 +84,108 @@
       transform: translateY(0);
     }
 
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .fav-btn {
+      background: transparent;
+      border: 2px solid #2c5364;
+      color: #2c5364;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.3rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+
+    .fav-btn:hover {
+      transform: translateY(-2px);
+      background: rgba(44, 83, 100, 0.1);
+    }
+
+    .fav-btn.active {
+      background: #e74c3c;
+      border-color: #e74c3c;
+      color: #fff;
+    }
+
+    .fav-btn.active:hover {
+      background: #c0392b;
+      border-color: #c0392b;
+    }
+
+    .favorites-panel {
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 16px;
+      padding: 32px 40px;
+      max-width: 600px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+
+    .favorites-panel h2 {
+      font-size: 1.1rem;
+      color: #2c5364;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    .favorites-list {
+      list-style: none;
+    }
+
+    .favorites-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    .favorites-list li:last-child {
+      border-bottom: none;
+    }
+
+    .fav-quote-content {
+      flex: 1;
+    }
+
+    .fav-quote-text {
+      font-size: 0.95rem;
+      color: #333;
+      font-style: italic;
+      line-height: 1.5;
+    }
+
+    .fav-quote-author {
+      font-size: 0.85rem;
+      color: #666;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    .remove-fav-btn {
+      background: none;
+      border: none;
+      color: #ccc;
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 4px;
+      transition: color 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .remove-fav-btn:hover {
+      color: #e74c3c;
+    }
+
     .fade-out {
       opacity: 0;
     }
@@ -92,7 +196,15 @@
     <div class="quote-icon">&ldquo;</div>
     <p class="quote-text" id="quote-text"></p>
     <p class="quote-author" id="quote-author"></p>
-    <button class="new-quote-btn" id="new-quote-btn">New Quote</button>
+    <div class="btn-row">
+      <button class="new-quote-btn" id="new-quote-btn">New Quote</button>
+      <button class="fav-btn" id="fav-btn" title="Favorite this quote">&#9825;</button>
+    </div>
+  </div>
+
+  <div class="favorites-panel" id="favorites-panel" style="display: none;">
+    <h2>Favorites</h2>
+    <ul class="favorites-list" id="favorites-list"></ul>
   </div>
 
   <script>
@@ -122,7 +234,51 @@
     const quoteText = document.getElementById("quote-text");
     const quoteAuthor = document.getElementById("quote-author");
     const newQuoteBtn = document.getElementById("new-quote-btn");
+    const favBtn = document.getElementById("fav-btn");
+    const favoritesPanel = document.getElementById("favorites-panel");
+    const favoritesList = document.getElementById("favorites-list");
     let lastIndex = -1;
+    let currentQuote = null;
+    let favorites = JSON.parse(localStorage.getItem("favorites") || "[]");
+
+    function saveFavorites() {
+      localStorage.setItem("favorites", JSON.stringify(favorites));
+    }
+
+    function isFavorited(quote) {
+      return favorites.some(f => f.text === quote.text && f.author === quote.author);
+    }
+
+    function updateFavBtn() {
+      if (currentQuote && isFavorited(currentQuote)) {
+        favBtn.classList.add("active");
+        favBtn.innerHTML = "&#9829;";
+      } else {
+        favBtn.classList.remove("active");
+        favBtn.innerHTML = "&#9825;";
+      }
+    }
+
+    function renderFavorites() {
+      favoritesPanel.style.display = favorites.length ? "block" : "none";
+      favoritesList.innerHTML = "";
+      favorites.forEach((fav, i) => {
+        const li = document.createElement("li");
+        li.innerHTML =
+          '<div class="fav-quote-content">' +
+            '<div class="fav-quote-text">"' + fav.text + '"</div>' +
+            '<div class="fav-quote-author">\u2014 ' + fav.author + '</div>' +
+          '</div>' +
+          '<button class="remove-fav-btn" title="Remove from favorites">&times;</button>';
+        li.querySelector(".remove-fav-btn").addEventListener("click", () => {
+          favorites.splice(i, 1);
+          saveFavorites();
+          updateFavBtn();
+          renderFavorites();
+        });
+        favoritesList.appendChild(li);
+      });
+    }
 
     function showQuote() {
       let index;
@@ -130,19 +286,34 @@
         index = Math.floor(Math.random() * quotes.length);
       } while (index === lastIndex && quotes.length > 1);
       lastIndex = index;
+      currentQuote = quotes[index];
 
       quoteText.classList.add("fade-out");
       quoteAuthor.classList.add("fade-out");
 
       setTimeout(() => {
-        quoteText.textContent = quotes[index].text;
-        quoteAuthor.textContent = quotes[index].author;
+        quoteText.textContent = currentQuote.text;
+        quoteAuthor.textContent = currentQuote.author;
         quoteText.classList.remove("fade-out");
         quoteAuthor.classList.remove("fade-out");
+        updateFavBtn();
       }, 400);
     }
 
+    favBtn.addEventListener("click", () => {
+      if (!currentQuote) return;
+      if (isFavorited(currentQuote)) {
+        favorites = favorites.filter(f => f.text !== currentQuote.text || f.author !== currentQuote.author);
+      } else {
+        favorites.push({ text: currentQuote.text, author: currentQuote.author });
+      }
+      saveFavorites();
+      updateFavBtn();
+      renderFavorites();
+    });
+
     newQuoteBtn.addEventListener("click", showQuote);
+    renderFavorites();
     showQuote();
   </script>
 </body>
